@@ -1,0 +1,15 @@
+# Security / API Keys
+.env
+
+# Python Environments
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Agent / Project Specific
+/workspace/
+*.log
+
+# OS Generated Files
+.DS_Store
