@@ -1,84 +1,78 @@
-Deep Cognitive Agent Framework
-An Autonomous Multi-Agent State Machine built with LangGraph & Qwen 2.5
-Most AI implementations rely on a single prompt-and-response loop. While that works for basic Q&A, it falls apart when you hand it a complex, multi-layered objective. A single LLM gets overwhelmed, skips steps, loses track of its memory, and can't double-check its own work.
+![CI](https://github.com/DYUTIMAY266/Deep-Cognitive-Agent-Framework/actions/workflows/ci.yml/badge.svg)
 
-This project solves that exact limitation. It is a fully operational, open-weights multi-agent framework that behaves like a collaborative software team. It takes a messy human prompt, builds a dynamic execution plan, delegates specialized tasks to dedicated sub-agents, writes and reads from a virtual workspace, and synthesizes everything into a polished final report.
+# Deep Cognitive Agent Framework
 
-[BRAIN]  System Architecture
-Instead of a linear chain of code, this framework uses an event-driven State Machine managed by LangGraph. This ensures that memory is persistent and information flows smoothly without getting dropped or overwritten.
+A multi-agent orchestration system built with LangGraph. Supports configurable LLM providers (Groq, Google Gemini, Ollama, custom OpenAI-compatible endpoints, Hugging Face) with native Gemini 3 support via `ChatGoogleGenerativeAI` for `thought_signature` preservation in multi-turn tool calling.
 
-          [ START ]
-              |
-              ?
-         +-----------+
-         | Plan Node | <--------------+
-         +-- ---+-----+                |
-               |                      |
-               ?                      |
-        +-------------+               |
-  +---> | Agent Node  |               |
-  |     +-- ----+------+               |
-  |            |                      | (Loopback for
-  |            ?                      |  Next Task)
-  |    [JUDGE]  Router Condition             |
-  |            |                      |
-  |            |- ? [tool_calls] --? +-+-------------+
-  |            |                    | Process Tools |
-  |            |                    +-- ----+--------+
-  |            |                           |
-  |            +?--------------------------+
-  |
-  +- ? [FINISH] --? +-----------------+
-                   | Synthesize Node |
-                   +-- ------+--------+
-                            |
-                            ?
-                         [ END ]
-The Workflow Lifecycle
-The Planner (plan_node): Breaks down the overarching prompt into a dynamic, tracked list of granular actions.
+## Architecture
 
-The Coordinator (agent_node): The central nervous system. It reviews the plan and decides whether it needs to fetch web data, generate code, or wrap up.
+Event-driven state machine managed by LangGraph with persistent memory:
 
-The Router (router_condition): Evaluates the coordinator's intent. If the coordinator requests an external tool or sub-agent, the router shifts execution to the tool node.
+```
+START → Plan Node → Agent Node ↔ Router → Tool/Sub-agent Node → Synthesize Node → END
+```
 
-The Synthesizer (synthesize_node): Gathers all file outputs, research data, and intermediate logs from the shared memory state and compiles them into the final presentation layer.
+**Nodes:**
+- **Plan Node** — Decomposes objectives into tracked TODO items
+- **Agent Node** — Central coordinator; delegates to research, code, or tool execution
+- **Router** — Routes `tool_calls` to tool execution or continues the agent loop
+- **Synthesize Node** — Compiles workspace artifacts and logs into final output
 
-[TEAM]  The Agent Team
-Every agent in this framework is powered by Qwen2.5-7B-Instruct running via Hugging Face's Serverless Inference API, providing robust tool-calling accuracy without steep infrastructure costs.
+**Sub-agents:**
+- Research Agent — Web-grounded search via Tavily
+- Code Agent — Python code generation and file operations
 
-Supervisor Agent: Evaluates tasks, manages the master TODO checklist, and handles delegation.
+## Quickstart
 
-Research Agent: A specialized persona optimized for extracting signal from noise using live web grounding.
+```bash
+# 1. Configure environment
+cp .env.example .env
+# Edit .env with your keys:
+#   LLM_PROVIDER=gemini|groq|ollama|custom
+#   LLM_API_KEY=... (or GROQ_API_KEY, GEMINI_API_KEY)
+#   TAVILY_API_KEY=...
 
-Code Agent: A dedicated technical developer focused on writing clean, modular Python components.
+# 2. Install dependencies
+python -m venv .venv
+.\.venv\Scripts\activate
+pip install -r requirements.txt
 
-[TOOLS] ? The Tool Belt
-The system interacts with the physical world using an decoupled suite of tools:
+# 3. Run tests
+$env:PYTHONPATH="."
+pytest -v
 
-Task Tracking: write_todos and update_todo_status allow the framework to change state dynamically based on progress.
-
-Virtual Workspace: write_file, read_file, and ls give the agents a dedicated isolated sandbox (/workspace) to pass deliverables between each other.
-
-Live Grounding: tavily_search connects the research agent directly to live web data to bypass model training cutoff dates.
-
-[ROCKET]  Getting Started
-1. Environment Setup
-Create a .env file in the root of your project directory:
-
-Code snippet
-HUGGINGFACEHUB_API_TOKEN=your_huggingface_token_here
-TAVILY_API_KEY=your_tavily_key_here
-2. Install Dependencies
-Bash
-pip install streamlit langchain langchain-community langgraph python-dotenv transformers torch bitsandbytes
-3. Launch the App
-Run the Streamlit frontend from the root directory:
-
-Bash
+# 4. Launch Streamlit UI
 streamlit run src/ui/streamlit_app.py
-[CHART]  Proven Capabilities
-To prove the robustness of the graph structure, the framework successfully executed the following multi-stage objective entirely from scratch:
+```
 
-Objective: Research 4-bit model quantization, explain the role of bitsandbytes and AWQ, save a structured theory file, write a Python implementation to load an opt-125m model using the library, save the script, read both files, and generate a synthesized markdown report.
+## Provider Configuration
 
-The result: The graph completed all tool loops successfully, handled file writing dynamically, and compiled a comprehensive documentation summary without a single human intervention mid-run.
+| Provider | `LLM_PROVIDER` | Default Model | Notes |
+|----------|----------------|---------------|-------|
+| Google Gemini (native) | `gemini` | `gemini-3.8-flash` | Uses `ChatGoogleGenerativeAI`; preserves `thought_signature` for multi-turn tool calling |
+| Groq | `groq` | `qwen/qwen3.8-27b` | OpenAI-compatible endpoint |
+| Ollama | `ollama` | `qwen2.5:7b` | Local inference, no API key required |
+| Custom OpenAI-compatible | *unset* | *required via `LLM_MODEL`* | Set `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` |
+| Hugging Face (fallback) | *unset* | `Qwen/Qwen2.5-7B-Instruct` | Requires `HUGGINGFACEHUB_API_TOKEN` |
+
+Priority order: explicit `LLM_BASE_URL` + `LLM_API_KEY` + `LLM_MODEL` → `LLM_PROVIDER` → legacy `OPENAI_BASE_URL` + `OPENAI_API_KEY` → `HUGGINGFACEHUB_API_TOKEN`.
+
+## Running Tests
+
+```bash
+$env:PYTHONPATH="."
+.\.venv\Scripts\pytest -v        # all 71 tests
+.\.venv\Scripts\ruff check .      # lint
+.\.venv\Scripts\bandit -r src/    # security
+```
+
+## Project Structure
+
+```
+src/
+  agents/         # Main supervisor + sub-agents (research, code)
+  graph/          # LangGraph workflow definition
+  tools/          # Search, filesystem, planning, delegation tools
+  ui/             # Streamlit console
+tests/            # Unit tests (pytest + mock)
+```

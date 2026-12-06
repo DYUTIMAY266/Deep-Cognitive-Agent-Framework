@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-test-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install pytest bandit pip-audit
+
+      - name: Ruff lint
+        uses: astral-sh/ruff-action@v4.1.0
+
+      - name: Run pytest
+        env:
+          PYTHONPATH: "."
+        run: pytest
+
+      - name: Security scan (Bandit)
+        run: bandit -r src/ -ll --exit-zero
+
+      - name: Dependency CVE audit (pip-audit)
+        run: |
+          if [ -f requirements.txt ]; then pip-audit -r requirements.txt || true; fi
