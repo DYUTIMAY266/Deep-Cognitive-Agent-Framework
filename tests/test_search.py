@@ -11,7 +11,7 @@ class TestCreateSearchTool:
     """Tests for the create_search_tool function."""
 
     @patch.dict(os.environ, {"TAVILY_API_KEY": "test-key"})
-    @patch("src.tools.search.TavilySearchResults")
+    @patch("src.tools.search.TavilySearch")
     def test_create_search_tool_with_key(self, mock_tavily):
         """Test creating search tool with API key."""
         mock_instance = MagicMock()
@@ -24,7 +24,8 @@ class TestCreateSearchTool:
             max_results=5,
             search_depth="advanced",
             include_answer=True,
-            include_raw_content=False
+            include_raw_content=False,
+            tavily_api_key="test-key"
         )
 
     @patch.dict(os.environ, {}, clear=True)

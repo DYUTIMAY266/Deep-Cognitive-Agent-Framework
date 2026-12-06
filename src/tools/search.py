@@ -3,8 +3,8 @@ Search tools
 """
 import os
 
-from langchain_community.tools.tavily_search import TavilySearchResults
 from langchain_core.tools import tool
+from langchain_tavily import TavilySearch
 
 
 def create_search_tool():
@@ -14,11 +14,12 @@ def create_search_tool():
     if not tavily_api_key:
         raise ValueError("TAVILY_API_KEY not found in environment variables")
     
-    return TavilySearchResults(
+    return TavilySearch(
         max_results=5,
         search_depth="advanced",
         include_answer=True,
-        include_raw_content=False
+        include_raw_content=False,
+        tavily_api_key=tavily_api_key,
     )
 
 
