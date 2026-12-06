@@ -26,6 +26,8 @@ def _get_active_provider_info() -> tuple[str, str, str]:
         base_url, _api_key, model = _resolve_provider_config()
         if base_url == "huggingface":
             return "huggingface", model, "HuggingFace Inference API"
+        if base_url == "gemini":
+            return "gemini", model, "Google Generative AI (Native)"
         
         # Determine provider from base_url
         provider = "custom"

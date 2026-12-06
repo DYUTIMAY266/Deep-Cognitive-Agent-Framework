@@ -1,5 +1,6 @@
 """Specialized sub-agent definitions with free-tier LLM provider support."""
 
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
 from langchain_openai import ChatOpenAI
 from langgraph.prebuilt import create_react_agent
@@ -23,7 +24,11 @@ def get_llm():
             huggingfacehub_api_token=api_key,
         )
         return ChatHuggingFace(llm=llm)
-    
+
+    # Handle Gemini natively to preserve thought_signature metadata for Gemini 3 tool calling
+    if base_url == "gemini":
+        return ChatGoogleGenerativeAI(model=model, google_api_key=api_key)
+
     # Use ChatOpenAI as generic OpenAI-compatible HTTP client
     return ChatOpenAI(
         model=model,

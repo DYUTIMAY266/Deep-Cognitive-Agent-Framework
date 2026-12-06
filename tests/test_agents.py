@@ -46,24 +46,38 @@ class TestMainAgent:
             max_tokens=4096,
         )
 
-    @patch.dict(os.environ, {"LLM_PROVIDER": "gemini", "LLM_API_KEY": "test-gemini-key", "LLM_MODEL": "gemini-2.5-flash"})
-    @patch("src.agents.main_agent.ChatOpenAI")
-    def test_get_main_llm_gemini_provider(self, mock_chat_openai):
-        """Test get_main_llm uses Gemini provider when configured."""
+    @patch.dict(os.environ, {"LLM_PROVIDER": "gemini", "LLM_API_KEY": "test-gemini-key"}, clear=True)
+    @patch("src.agents.main_agent.ChatGoogleGenerativeAI")
+    def test_get_main_llm_gemini_provider_default_model(self, mock_chat_gemini):
+        """Test get_main_llm uses native ChatGoogleGenerativeAI with default gemini-3.8-flash."""
         from src.agents.main_agent import get_main_llm
-        
+
         mock_instance = MagicMock()
-        mock_chat_openai.return_value = mock_instance
-        
+        mock_chat_gemini.return_value = mock_instance
+
         result = get_main_llm()
-        
+
         assert result == mock_instance
-        mock_chat_openai.assert_called_once_with(
+        mock_chat_gemini.assert_called_once_with(
+            model="gemini-3.8-flash",
+            google_api_key="test-gemini-key",
+        )
+
+    @patch.dict(os.environ, {"LLM_PROVIDER": "gemini", "GEMINI_API_KEY": "test-gemini-env-key", "LLM_MODEL": "gemini-2.5-flash"}, clear=True)
+    @patch("src.agents.main_agent.ChatGoogleGenerativeAI")
+    def test_get_main_llm_gemini_provider_custom_model(self, mock_chat_gemini):
+        """Test get_main_llm uses native ChatGoogleGenerativeAI with custom model and GEMINI_API_KEY."""
+        from src.agents.main_agent import get_main_llm
+
+        mock_instance = MagicMock()
+        mock_chat_gemini.return_value = mock_instance
+
+        result = get_main_llm()
+
+        assert result == mock_instance
+        mock_chat_gemini.assert_called_once_with(
             model="gemini-2.5-flash",
-            base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-            api_key="test-gemini-key",
-            temperature=0.1,
-            max_tokens=4096,
+            google_api_key="test-gemini-env-key",
         )
 
     @patch.dict(os.environ, {"LLM_PROVIDER": "ollama", "LLM_MODEL": "qwen2.5:7b"})
@@ -222,24 +236,38 @@ class TestSubAgents:
             max_tokens=4096,
         )
 
-    @patch.dict(os.environ, {"LLM_PROVIDER": "gemini", "LLM_API_KEY": "test-gemini-key", "LLM_MODEL": "gemini-2.5-flash"})
-    @patch("src.agents.sub_agents.ChatOpenAI")
-    def test_get_llm_gemini_provider(self, mock_chat_openai):
-        """Test get_llm uses Gemini provider when configured."""
+    @patch.dict(os.environ, {"LLM_PROVIDER": "gemini", "LLM_API_KEY": "test-gemini-key"}, clear=True)
+    @patch("src.agents.sub_agents.ChatGoogleGenerativeAI")
+    def test_get_llm_gemini_provider_default_model(self, mock_chat_gemini):
+        """Test get_llm uses native ChatGoogleGenerativeAI with default gemini-3.8-flash."""
         from src.agents.sub_agents import get_llm
-        
+
         mock_instance = MagicMock()
-        mock_chat_openai.return_value = mock_instance
-        
+        mock_chat_gemini.return_value = mock_instance
+
         result = get_llm()
-        
+
         assert result == mock_instance
-        mock_chat_openai.assert_called_once_with(
+        mock_chat_gemini.assert_called_once_with(
+            model="gemini-3.8-flash",
+            google_api_key="test-gemini-key",
+        )
+
+    @patch.dict(os.environ, {"LLM_PROVIDER": "gemini", "LLM_API_KEY": "test-gemini-key", "LLM_MODEL": "gemini-2.5-flash"}, clear=True)
+    @patch("src.agents.sub_agents.ChatGoogleGenerativeAI")
+    def test_get_llm_gemini_provider_custom_model(self, mock_chat_gemini):
+        """Test get_llm uses native ChatGoogleGenerativeAI with custom model."""
+        from src.agents.sub_agents import get_llm
+
+        mock_instance = MagicMock()
+        mock_chat_gemini.return_value = mock_instance
+
+        result = get_llm()
+
+        assert result == mock_instance
+        mock_chat_gemini.assert_called_once_with(
             model="gemini-2.5-flash",
-            base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-            api_key="test-gemini-key",
-            temperature=0.1,
-            max_tokens=4096,
+            google_api_key="test-gemini-key",
         )
 
     @patch.dict(os.environ, {"LLM_PROVIDER": "ollama", "LLM_MODEL": "qwen2.5:7b"})

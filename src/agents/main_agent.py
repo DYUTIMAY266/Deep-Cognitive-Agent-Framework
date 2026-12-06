@@ -1,6 +1,7 @@
 """Main supervisor agent implementation with free-tier LLM provider support."""
 import os
 
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
 from langchain_openai import ChatOpenAI
 
@@ -11,9 +12,9 @@ PROVIDER_DEFAULTS = {
         "model": "qwen/qwen3.8-27b",
     },
     "gemini": {
-        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "base_url": "gemini",
         "api_key_env": "GEMINI_API_KEY",
-        "model": "gemini-2.5-flash",
+        "model": "gemini-3.8-flash",
     },
     "ollama": {
         "base_url": "http://localhost:11434/v1",
@@ -51,10 +52,10 @@ def _resolve_provider_config() -> tuple[str, str, str]:
         provider = provider.lower()
         if provider in PROVIDER_DEFAULTS:
             defaults = PROVIDER_DEFAULTS[provider]
-            base_url = os.getenv("LLM_BASE_URL", defaults["base_url"])
+            base_url = os.getenv("LLM_BASE_URL") or defaults["base_url"]
             api_key_env = defaults["api_key_env"]
             api_key = os.getenv("LLM_API_KEY") or (os.getenv(api_key_env) if api_key_env else "ollama-local")
-            model = os.getenv("LLM_MODEL", defaults["model"])
+            model = os.getenv("LLM_MODEL") or defaults["model"]
             return base_url, api_key, model
     
     # Option 3: Legacy OpenAI-compatible (backward compat)
@@ -94,7 +95,11 @@ def get_main_llm():
             huggingfacehub_api_token=api_key,
         )
         return ChatHuggingFace(llm=llm)
-    
+
+    # Handle Gemini natively to preserve thought_signature metadata for Gemini 3 tool calling
+    if base_url == "gemini":
+        return ChatGoogleGenerativeAI(model=model, google_api_key=api_key)
+
     # Use ChatOpenAI as generic OpenAI-compatible HTTP client
     return ChatOpenAI(
         model=model,
