@@ -12,7 +12,7 @@ langsmith>=0.1.0,<1.0.0
 # Tools & Integrations
 tavily-python>=0.8.0,<1.0.0
 langchain-tavily>=0.1.0,<1.0.0
-python-dotenv>=1.0.0,<2.0.0
+python-dotenv>=1.2.4,<2.0.0
 
 # UI
 streamlit>=1.30.0,<2.0.0
