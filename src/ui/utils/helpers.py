@@ -1,6 +1,7 @@
 """Helper functions for the Streamlit UI."""
 import streamlit as st
 
+
 def render_todos(todos):
     """Render the TODO list nicely in Streamlit."""
     if not todos:

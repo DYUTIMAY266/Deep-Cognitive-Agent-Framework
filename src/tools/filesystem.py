@@ -1,6 +1,6 @@
 """Virtual file system tools for context management."""
-from typing import Dict, Any
 from langchain_core.tools import tool
+
 
 @tool
 def write_file(filename: str, content: str) -> str:
@@ -19,7 +19,7 @@ def ls() -> str:
     """List all files currently saved in the virtual file system."""
     return "File System Command Executed: ls."
 
-def handle_file_operations(state: Dict, tool_call: Dict) -> Dict:
+def handle_file_operations(state: dict, tool_call: dict) -> dict:
     """Execute file operations against the state dictionary."""
     tool_name = tool_call['name']
     args = tool_call['args']

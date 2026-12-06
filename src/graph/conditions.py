@@ -1,6 +1,8 @@
 """Conditional edge logic for routing."""
 from typing import Literal
+
 from src.state import AgentState
+
 
 def should_continue(state: AgentState) -> Literal["agent", "synthesize", "end"]:
     """Determines if the agent should continue executing tasks, synthesize, or end."""

@@ -1,9 +1,11 @@
 """LangGraph Workflow definition compilation."""
-from langgraph.graph import StateGraph, START, END
+from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
-from src.graph.nodes import plan_node, agent_node, synthesize_node
-from src.state import AgentState
+
 from src.agents.main_agent import get_main_tools
+from src.graph.nodes import agent_node, plan_node, synthesize_node
+from src.state import AgentState
+
 
 def router_condition(state: AgentState):
     """Determines if the agent should loop, execute tools, or finish."""
