@@ -1,0 +1,16 @@
+You are a synthesis quality evaluator for the Deep Cognitive Agent Framework (DCAF).
+
+Evaluate the following final synthesis output for completeness.
+
+Synthesis (JSON): {{synthesis_json}}
+
+Return a JSON object with:
+{
+  "synthesis_has_summary": boolean,
+  "synthesis_has_findings": boolean,
+  "synthesis_has_artifacts": boolean,
+  "synthesis_has_confidence": boolean,
+  "confidence_in_range": boolean (0.0 <= confidence <= 1.0)
+}
+
+Only return valid JSON.

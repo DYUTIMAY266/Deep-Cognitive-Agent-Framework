@@ -201,51 +201,51 @@ class TestSubAgents:
     """Tests for sub-agents module."""
 
     @patch.dict(os.environ, {"HUGGINGFACEHUB_API_TOKEN": "test-token"})
-    @patch("src.agents.sub_agents.HuggingFaceEndpoint")
-    @patch("src.agents.sub_agents.ChatHuggingFace")
-    def test_get_llm_hf(self, mock_chat_hf, mock_hf_endpoint):
-        """Test get_llm creates HF LLM correctly."""
-        from src.agents.sub_agents import get_llm
+    @patch("src.agents.main_agent.HuggingFaceEndpoint")
+    @patch("src.agents.main_agent.ChatHuggingFace")
+    def test_get_research_llm_hf(self, mock_chat_hf, mock_hf_endpoint):
+        """Test get_research_llm creates HF LLM correctly."""
+        from src.agents.sub_agents import get_research_llm
         
         mock_llm = MagicMock()
         mock_hf_endpoint.return_value = mock_llm
         mock_chat_instance = MagicMock()
         mock_chat_hf.return_value = mock_chat_instance
         
-        result = get_llm()
+        result = get_research_llm()
         
         assert result == mock_chat_instance
 
-    @patch.dict(os.environ, {"LLM_PROVIDER": "groq", "LLM_API_KEY": "test-groq-key", "LLM_MODEL": "qwen/qwen3.8-27b"})
-    @patch("src.agents.sub_agents.ChatOpenAI")
-    def test_get_llm_groq_provider(self, mock_chat_openai):
-        """Test get_llm uses Groq provider when configured."""
-        from src.agents.sub_agents import get_llm
+    @patch.dict(os.environ, {"LLM_PROVIDER": "groq", "LLM_API_KEY": "test-groq-key", "LLM_MODEL": "qwen/qwen3.8-27b", "FAST_MODEL": "qwen/qwen3.8-27b"})
+    @patch("src.agents.main_agent.ChatOpenAI")
+    def test_get_research_llm_groq_provider(self, mock_chat_openai):
+        """Test get_research_llm uses Groq provider when configured."""
+        from src.agents.sub_agents import get_research_llm
         
         mock_instance = MagicMock()
         mock_chat_openai.return_value = mock_instance
         
-        result = get_llm()
+        result = get_research_llm()
         
         assert result == mock_instance
         mock_chat_openai.assert_called_once_with(
             model="qwen/qwen3.8-27b",
             base_url="https://api.groq.com/openai/v1",
             api_key="test-groq-key",
-            temperature=0.1,
-            max_tokens=4096,
+            temperature=0.0,
+            max_tokens=512,
         )
 
     @patch.dict(os.environ, {"LLM_PROVIDER": "gemini", "LLM_API_KEY": "test-gemini-key"}, clear=True)
-    @patch("src.agents.sub_agents.ChatGoogleGenerativeAI")
-    def test_get_llm_gemini_provider_default_model(self, mock_chat_gemini):
-        """Test get_llm uses native ChatGoogleGenerativeAI with default gemini-3.8-flash."""
-        from src.agents.sub_agents import get_llm
+    @patch("src.agents.main_agent.ChatGoogleGenerativeAI")
+    def test_get_research_llm_gemini_provider_default_model(self, mock_chat_gemini):
+        """Test get_research_llm uses native ChatGoogleGenerativeAI with default gemini-3.8-flash."""
+        from src.agents.sub_agents import get_research_llm
 
         mock_instance = MagicMock()
         mock_chat_gemini.return_value = mock_instance
 
-        result = get_llm()
+        result = get_research_llm()
 
         assert result == mock_instance
         mock_chat_gemini.assert_called_once_with(
@@ -254,15 +254,15 @@ class TestSubAgents:
         )
 
     @patch.dict(os.environ, {"LLM_PROVIDER": "gemini", "LLM_API_KEY": "test-gemini-key", "LLM_MODEL": "gemini-2.5-flash"}, clear=True)
-    @patch("src.agents.sub_agents.ChatGoogleGenerativeAI")
-    def test_get_llm_gemini_provider_custom_model(self, mock_chat_gemini):
-        """Test get_llm uses native ChatGoogleGenerativeAI with custom model."""
-        from src.agents.sub_agents import get_llm
+    @patch("src.agents.main_agent.ChatGoogleGenerativeAI")
+    def test_get_research_llm_gemini_provider_custom_model(self, mock_chat_gemini):
+        """Test get_research_llm uses native ChatGoogleGenerativeAI with custom model."""
+        from src.agents.sub_agents import get_research_llm
 
         mock_instance = MagicMock()
         mock_chat_gemini.return_value = mock_instance
 
-        result = get_llm()
+        result = get_research_llm()
 
         assert result == mock_instance
         mock_chat_gemini.assert_called_once_with(
@@ -270,16 +270,114 @@ class TestSubAgents:
             google_api_key="test-gemini-key",
         )
 
-    @patch.dict(os.environ, {"LLM_PROVIDER": "ollama", "LLM_MODEL": "qwen2.5:7b"})
-    @patch("src.agents.sub_agents.ChatOpenAI")
-    def test_get_llm_ollama_provider(self, mock_chat_openai):
-        """Test get_llm uses Ollama provider when configured."""
-        from src.agents.sub_agents import get_llm
+    @patch.dict(os.environ, {"LLM_PROVIDER": "ollama", "LLM_MODEL": "qwen2.5:7b", "FAST_MODEL": "qwen2.5:7b"})
+    @patch("src.agents.main_agent.ChatOpenAI")
+    def test_get_research_llm_ollama_provider(self, mock_chat_openai):
+        """Test get_research_llm uses Ollama provider when configured."""
+        from src.agents.sub_agents import get_research_llm
         
         mock_instance = MagicMock()
         mock_chat_openai.return_value = mock_instance
         
-        result = get_llm()
+        result = get_research_llm()
+        
+        assert result == mock_instance
+        mock_chat_openai.assert_called_once_with(
+            model="qwen2.5:7b",
+            base_url="http://localhost:11434/v1",
+            api_key="ollama-local",
+            temperature=0.0,
+            max_tokens=512,
+        )
+
+    @patch.dict(os.environ, {}, clear=True)
+    def test_get_research_llm_no_provider_raises(self):
+        """Test get_research_llm raises ValueError when no provider configured."""
+        from src.agents.sub_agents import get_research_llm
+        
+        with pytest.raises(ValueError, match="No LLM provider configured"):
+            get_research_llm()
+
+    @patch.dict(os.environ, {"HUGGINGFACEHUB_API_TOKEN": "test-token"})
+    @patch("src.agents.main_agent.HuggingFaceEndpoint")
+    @patch("src.agents.main_agent.ChatHuggingFace")
+    def test_get_code_llm_hf(self, mock_chat_hf, mock_hf_endpoint):
+        """Test get_code_llm creates HF LLM correctly."""
+        from src.agents.sub_agents import get_code_llm
+        
+        mock_llm = MagicMock()
+        mock_hf_endpoint.return_value = mock_llm
+        mock_chat_instance = MagicMock()
+        mock_chat_hf.return_value = mock_chat_instance
+        
+        result = get_code_llm()
+        
+        assert result == mock_chat_instance
+
+    @patch.dict(os.environ, {"LLM_PROVIDER": "groq", "LLM_API_KEY": "test-groq-key", "LLM_MODEL": "qwen/qwen3.8-27b", "REASON_MODEL": "qwen/qwen3.8-27b"})
+    @patch("src.agents.main_agent.ChatOpenAI")
+    def test_get_code_llm_groq_provider(self, mock_chat_openai):
+        """Test get_code_llm uses Groq provider when configured."""
+        from src.agents.sub_agents import get_code_llm
+        
+        mock_instance = MagicMock()
+        mock_chat_openai.return_value = mock_instance
+        
+        result = get_code_llm()
+        
+        assert result == mock_instance
+        mock_chat_openai.assert_called_once_with(
+            model="qwen/qwen3.8-27b",
+            base_url="https://api.groq.com/openai/v1",
+            api_key="test-groq-key",
+            temperature=0.1,
+            max_tokens=8192,
+        )
+
+    @patch.dict(os.environ, {"LLM_PROVIDER": "gemini", "LLM_API_KEY": "test-gemini-key"}, clear=True)
+    @patch("src.agents.main_agent.ChatGoogleGenerativeAI")
+    def test_get_code_llm_gemini_provider_default_model(self, mock_chat_gemini):
+        """Test get_code_llm uses native ChatGoogleGenerativeAI with default gemini-3.8-flash."""
+        from src.agents.sub_agents import get_code_llm
+
+        mock_instance = MagicMock()
+        mock_chat_gemini.return_value = mock_instance
+
+        result = get_code_llm()
+
+        assert result == mock_instance
+        mock_chat_gemini.assert_called_once_with(
+            model="gemini-3.8-flash",
+            google_api_key="test-gemini-key",
+        )
+
+    @patch.dict(os.environ, {"LLM_PROVIDER": "gemini", "LLM_API_KEY": "test-gemini-key", "LLM_MODEL": "gemini-2.5-flash"}, clear=True)
+    @patch("src.agents.main_agent.ChatGoogleGenerativeAI")
+    def test_get_code_llm_gemini_provider_custom_model(self, mock_chat_gemini):
+        """Test get_code_llm uses native ChatGoogleGenerativeAI with custom model."""
+        from src.agents.sub_agents import get_code_llm
+
+        mock_instance = MagicMock()
+        mock_chat_gemini.return_value = mock_instance
+
+        result = get_code_llm()
+
+        assert result == mock_instance
+        mock_chat_gemini.assert_called_once_with(
+            model="gemini-2.5-flash",
+            google_api_key="test-gemini-key",
+        )
+
+    @patch.dict(os.environ, {"LLM_PROVIDER": "ollama", "LLM_MODEL": "qwen2.5:7b", "REASON_MODEL": "qwen2.5:7b"})
+    @patch("src.agents.main_agent.ChatOpenAI")
+    def test_get_code_llm_ollama_provider(self, mock_chat_openai):
+        """Test get_code_llm uses Ollama provider when configured."""
+        from src.agents.sub_agents import get_code_llm
+        
+        mock_instance = MagicMock()
+        mock_chat_openai.return_value = mock_instance
+        
+        result = get_code_llm()
         
         assert result == mock_instance
         mock_chat_openai.assert_called_once_with(
@@ -287,19 +385,19 @@ class TestSubAgents:
             base_url="http://localhost:11434/v1",
             api_key="ollama-local",
             temperature=0.1,
-            max_tokens=4096,
+            max_tokens=8192,
         )
 
     @patch.dict(os.environ, {}, clear=True)
-    def test_get_llm_no_provider_raises(self):
-        """Test get_llm raises ValueError when no provider configured."""
-        from src.agents.sub_agents import get_llm
+    def test_get_code_llm_no_provider_raises(self):
+        """Test get_code_llm raises ValueError when no provider configured."""
+        from src.agents.sub_agents import get_code_llm
         
         with pytest.raises(ValueError, match="No LLM provider configured"):
-            get_llm()
+            get_code_llm()
 
     @patch("src.agents.sub_agents.create_react_agent")
-    @patch("src.agents.sub_agents.get_llm")
+    @patch("src.agents.sub_agents.get_research_llm")
     def test_create_research_agent(self, mock_get_llm, mock_create_react):
         """Test create_research_agent creates agent with search tool."""
         from src.agents.sub_agents import create_research_agent
@@ -323,7 +421,7 @@ class TestSubAgents:
         assert call_args.kwargs.get("prompt") == "You are a specialized Research Agent. Use your search tools to gather up-to-date, deeply granular technical information on the requested topics and return comprehensive summaries."
 
     @patch("src.agents.sub_agents.create_react_agent")
-    @patch("src.agents.sub_agents.get_llm")
+    @patch("src.agents.sub_agents.get_code_llm")
     def test_create_code_agent(self, mock_get_llm, mock_create_react):
         """Test create_code_agent creates agent without tools."""
         from src.agents.sub_agents import create_code_agent
@@ -344,7 +442,7 @@ class TestSubAgents:
         assert call_args.kwargs.get("prompt") == "You are a specialized Software Engineering Agent. Write clean, modular, production-ready, well-commented Python code matching the user's exact criteria."
 
     @patch("src.agents.sub_agents.create_react_agent")
-    @patch("src.agents.sub_agents.get_llm")
+    @patch("src.agents.sub_agents.get_research_llm")
     def test_get_sub_agent_research(self, mock_get_llm, mock_create_react):
         """Test getting research sub-agent returns compiled agent."""
         from src.agents.sub_agents import get_sub_agent
@@ -360,7 +458,7 @@ class TestSubAgents:
         mock_create_react.assert_called_once()
 
     @patch("src.agents.sub_agents.create_react_agent")
-    @patch("src.agents.sub_agents.get_llm")
+    @patch("src.agents.sub_agents.get_code_llm")
     def test_get_sub_agent_code(self, mock_get_llm, mock_create_react):
         """Test getting code sub-agent returns compiled agent."""
         from src.agents.sub_agents import get_sub_agent

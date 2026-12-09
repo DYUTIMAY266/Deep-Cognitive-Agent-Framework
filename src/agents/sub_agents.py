@@ -1,47 +1,28 @@
 """Specialized sub-agent definitions with configurable LLM provider support."""
 
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
-from langchain_openai import ChatOpenAI
 from langgraph.prebuilt import create_react_agent
 
-from src.agents.main_agent import _resolve_provider_config
+from src.agents.main_agent import get_fast_llm, get_reason_llm
 from src.agents.prompts import CODE_AGENT_PROMPT, RESEARCH_AGENT_PROMPT
 from src.tools.search import tavily_search
 
 
-def get_llm():
-    """Initialize the LLM for sub-agents with configured provider."""
-    base_url, api_key, model = _resolve_provider_config()
+def get_research_llm():
+    """Initialize the LLM for research agent (uses FAST_MODEL for low-latency search)."""
+    return get_fast_llm()
 
-    if base_url == "huggingface":
-        llm = HuggingFaceEndpoint(
-            repo_id=model,
-            task="text-generation",
-            max_new_tokens=1024,
-            do_sample=False,
-            huggingfacehub_api_token=api_key,
-        )
-        return ChatHuggingFace(llm=llm)
 
-    if base_url == "gemini":
-        return ChatGoogleGenerativeAI(model=model, google_api_key=api_key)
-
-    return ChatOpenAI(
-        model=model,
-        base_url=base_url,
-        api_key=api_key,
-        temperature=0.1,
-        max_tokens=4096,
-    )
+def get_code_llm():
+    """Initialize the LLM for code agent (uses REASON_MODEL for complex reasoning)."""
+    return get_reason_llm()
 
 
 def create_research_agent():
-    return create_react_agent(get_llm(), tools=[tavily_search], prompt=RESEARCH_AGENT_PROMPT)
+    return create_react_agent(get_research_llm(), tools=[tavily_search], prompt=RESEARCH_AGENT_PROMPT)
 
 
 def create_code_agent():
-    return create_react_agent(get_llm(), tools=[], prompt=CODE_AGENT_PROMPT)
+    return create_react_agent(get_code_llm(), tools=[], prompt=CODE_AGENT_PROMPT)
 
 
 SUB_AGENTS = {

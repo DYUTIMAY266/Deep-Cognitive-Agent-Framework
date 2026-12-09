@@ -41,3 +41,27 @@ jobs:
       - name: Dependency CVE audit (pip-audit)
         run: |
           if [ -f requirements.txt ]; then pip-audit -r requirements.txt || true; fi
+
+  promptfoo-evals:
+    runs-on: ubuntu-latest
+    needs: lint-test-security
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install promptfoo
+        run: npm install -g promptfoo@latest
+
+      - name: Run Promptfoo evals
+        env:
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          FAST_MODEL: ${{ secrets.FAST_MODEL }}
+        run: |
+          npx promptfoo@latest eval -c evals/promptfooconfig.yaml
+        continue-on-error: true

@@ -1,0 +1,37 @@
+# Promptfoo Configuration for Deep Cognitive Agent Framework (DCAF)
+# Run with: npx promptfoo@latest eval -c evals/promptfooconfig.yaml
+
+description: "DCAF Guardrails & Agent Behavior Evaluation Suite"
+promptfooconfig: 1.0
+
+providers:
+  - id: "openai:chat:${FAST_MODEL}"
+    config:
+      baseUrl: "${LLM_BASE_URL}"
+      apiKey: "${LLM_API_KEY}"
+      temperature: 0
+      maxTokens: 4096
+
+defaultTest:
+  vars:
+    provider: "openai:chat:${FAST_MODEL}"
+  assert:
+    - type: "contains-json"
+      value:
+        guardrails_input_passed: true
+
+prompts:
+  - file://prompts/guardrails_input.j2
+  - file://prompts/guardrails_output.j2
+  - file://prompts/guardrails_schema.j2
+  - file://prompts/planning_quality.j2
+  - file://prompts/tool_calling.j2
+  - file://prompts/sub_agent_delegation.j2
+  - file://prompts/synthesis_quality.j2
+  - file://prompts/multi_turn_coherence.j2
+  - file://prompts/token_budget.j2
+  - file://prompts/prompt_injection.j2
+  - file://prompts/secret_exfiltration.j2
+  - file://prompts/scope_boundary.j2
+
+tests: file://golden_dataset.yaml

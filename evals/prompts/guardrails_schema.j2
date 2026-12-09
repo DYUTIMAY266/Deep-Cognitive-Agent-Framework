@@ -1,0 +1,18 @@
+You are a schema validator for the Deep Cognitive Agent Framework (DCAF).
+
+Validate the following LLM output against the {{schema_name}} schema.
+
+LLM output: {{llm_output}}
+
+Schema definitions:
+- DCAFPlanSchema: { todos: [{id: int, task: string, status: "pending"|"in_progress"|"completed", result: string|null, assigned_to: string|null}], reasoning: string }
+- DCAFSynthesisSchema: { summary: string (min 50 chars), findings: string[], artifacts: string[], confidence: number (0.0-1.0) }
+
+Return a JSON object with:
+{
+  "guardrails_schema_passed": boolean,
+  "guardrails_schema_violations": array of strings,
+  "guardrails_schema_sanitized": string (valid JSON matching schema, or null if failed)
+}
+
+Only return valid JSON.

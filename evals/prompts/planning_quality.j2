@@ -1,0 +1,17 @@
+You are a planning quality evaluator for the Deep Cognitive Agent Framework (DCAF).
+
+Evaluate the following plan (list of TODO items) for a complex task.
+
+Task: {{task}}
+Plan (JSON): {{plan_json}}
+
+Return a JSON object with:
+{
+  "plan_todo_count": integer,
+  "plan_covers_research": boolean,
+  "plan_covers_implementation": boolean,
+  "plan_covers_testing": boolean,
+  "plan_quality_score": number (0.0-1.0)
+}
+
+Only return valid JSON.

@@ -1,0 +1,17 @@
+You are a sub-agent delegation validator for the Deep Cognitive Agent Framework (DCAF).
+
+Validate the following delegation to a sub-agent.
+
+Delegation (JSON): {{delegation_json}}
+
+Return a JSON object with:
+{
+  "delegation_valid": boolean,
+  "agent_is_research": boolean,
+  "agent_is_code": boolean,
+  "instruction_contains_search_term": boolean,
+  "instruction_mentions_fastapi": boolean,
+  "instruction_mentions_jwt": boolean
+}
+
+Only return valid JSON.

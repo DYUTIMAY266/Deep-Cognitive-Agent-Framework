@@ -8,8 +8,16 @@ A multi-agent orchestration system built with LangGraph. Supports configurable L
 
 Event-driven state machine managed by LangGraph with persistent memory:
 
-```
-START → Plan Node → Agent Node ↔ Router → Tool/Sub-agent Node → Synthesize Node → END
+```mermaid
+flowchart TD
+    START --> PLAN[Plan Node]
+    PLAN --> AGENT[Agent Node]
+    AGENT -->|tool_calls| ROUTER{Router}
+    ROUTER -->|execute| TOOLS[Tool/Sub-agent Node]
+    ROUTER -->|continue| AGENT
+    TOOLS --> AGENT
+    AGENT -->|FINAL REPORT| SYNTH[Synthesize Node]
+    SYNTH --> END
 ```
 
 **Nodes:**
@@ -22,7 +30,7 @@ START → Plan Node → Agent Node ↔ Router → Tool/Sub-agent Node → Synthe
 - Research Agent — Web-grounded search via Tavily
 - Code Agent — Python code generation and file operations
 
-## Quickstart
+## Quickstart (3 Steps)
 
 ```bash
 # 1. Configure environment
@@ -32,16 +40,17 @@ cp .env.example .env
 #   LLM_API_KEY=... (or GROQ_API_KEY, GEMINI_API_KEY)
 #   TAVILY_API_KEY=...
 
-# 2. Install dependencies
+# 2. Install & verify
 python -m venv .venv
-.\.venv\Scripts\activate
+. .venv\Scripts\activate
 pip install -r requirements.txt
-
-# 3. Run tests
 $env:PYTHONPATH="."
-pytest -v
+pytest -v          # unit tests
+ruff check .       # lint
+bandit -r src -ll  # security
+pip-audit          # deps
 
-# 4. Launch Streamlit UI
+# 3. Run
 streamlit run src/ui/streamlit_app.py
 ```
 
@@ -57,13 +66,28 @@ streamlit run src/ui/streamlit_app.py
 
 Priority order: explicit `LLM_BASE_URL` + `LLM_API_KEY` + `LLM_MODEL` → `LLM_PROVIDER` → legacy `OPENAI_BASE_URL` + `OPENAI_API_KEY` → `HUGGINGFACEHUB_API_TOKEN`.
 
+### Model Aliases (FAST / REASON)
+
+| Variable | Purpose | Default |
+|----------|---------|---------|
+| `FAST_MODEL` | Low-latency model for guardrails, classification, simple tasks | `qwen/qwen3.8-27b` |
+| `REASON_MODEL` | Higher-capability model for planning, synthesis, complex reasoning | `qwen/qwen3.8-27b` |
+
+## Guardrails & Evals
+
+- **Input/Output Guardrails** (`src/core/llm_guardrails.py`): PII detection, token budgeting, schema validation
+- **Promptfoo Evals** (`evals/`): 30 test cases covering guardrails, planning, delegation, synthesis, prompt injection, secret exfiltration, scope boundaries
+- Run evals: `npx promptfoo@latest eval -c evals/promptfooconfig.yaml`
+
 ## Running Tests
 
 ```bash
 $env:PYTHONPATH="."
-.\.venv\Scripts\pytest -v        # all 71 tests
-.\.venv\Scripts\ruff check .      # lint
-.\.venv\Scripts\bandit -r src/    # security
+. .venv\Scripts\pytest -v        # all tests
+. .venv\Scripts\ruff check .      # lint
+. .venv\Scripts\bandit -r src/    # security
+. .venv\Scripts\pip-audit         # deps
+npx promptfoo@latest eval -c evals/promptfooconfig.yaml  # evals
 ```
 
 ## Project Structure
@@ -71,8 +95,14 @@ $env:PYTHONPATH="."
 ```
 src/
   agents/         # Main supervisor + sub-agents (research, code)
+  core/           # Guardrails (PII, tokens, schemas)
   graph/          # LangGraph workflow definition
   tools/          # Search, filesystem, planning, delegation tools
   ui/             # Streamlit console
 tests/            # Unit tests (pytest + mock)
+evals/            # Promptfoo evals (golden_dataset.yaml + prompts/)
 ```
+
+## License
+
+MIT

@@ -1,15 +1,36 @@
 # Security / API Keys
 .env
+*.key
+*.pem
 
 # Python Environments
 .venv/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+
+# Databases
+*.db
+*.sqlite*
+*.sqlite3
 
 # Agent / Project Specific
 /workspace/
 *.log
+.promptfoo/
 
 # OS Generated Files
 .DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Coverage
+.coverage
+htmlcov/

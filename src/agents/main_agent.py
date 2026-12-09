@@ -57,7 +57,7 @@ def _resolve_provider_config() -> tuple[str, str, str]:
     legacy_base_url = os.getenv("OPENAI_BASE_URL")
     legacy_api_key = os.getenv("OPENAI_API_KEY")
     if legacy_base_url and legacy_api_key:
-        legacy_model = os.getenv("MODEL_NAME", "gpt-4o-mini")
+        legacy_model = os.getenv("MODEL_NAME") or os.getenv("FAST_MODEL") or "qwen/qwen3.8-27b"
         return legacy_base_url, legacy_api_key, legacy_model
 
     hf_token = os.getenv("HUGGINGFACEHUB_API_TOKEN")
@@ -71,8 +71,19 @@ def _resolve_provider_config() -> tuple[str, str, str]:
         "  - LLM_PROVIDER=groq|gemini|ollama (+ LLM_API_KEY or GROQ_API_KEY/GEMINI_API_KEY)\n"
         "  - LLM_BASE_URL + LLM_API_KEY + LLM_MODEL (custom OpenAI-compatible endpoint)\n"
         "  - HUGGINGFACEHUB_API_TOKEN (for HuggingFace Qwen2.5-7B)\n"
-        "  - Legacy: OPENAI_BASE_URL + OPENAI_API_KEY"
+        "  - Legacy: OPENAI_BASE_URL + OPENAI_API_KEY (+ MODEL_NAME or FAST_MODEL)"
     )
+
+
+def _get_llm_params(model: str, base_url: str, api_key: str, temperature: float = 0.1, max_tokens: int = 4096) -> dict:
+    """Get common LLM parameters from environment with defaults."""
+    return {
+        "model": model,
+        "base_url": base_url,
+        "api_key": api_key,
+        "temperature": float(os.getenv("LLM_TEMPERATURE", str(temperature))),
+        "max_tokens": int(os.getenv("MAX_OUTPUT_TOKENS", str(max_tokens))),
+    }
 
 
 def get_main_llm():
@@ -80,10 +91,11 @@ def get_main_llm():
     base_url, api_key, model = _resolve_provider_config()
 
     if base_url == "huggingface":
+        max_new_tokens = int(os.getenv("MAX_OUTPUT_TOKENS", "1024"))
         llm = HuggingFaceEndpoint(
             repo_id=model,
             task="text-generation",
-            max_new_tokens=1024,
+            max_new_tokens=max_new_tokens,
             do_sample=False,
             huggingfacehub_api_token=api_key,
         )
@@ -92,13 +104,46 @@ def get_main_llm():
     if base_url == "gemini":
         return ChatGoogleGenerativeAI(model=model, google_api_key=api_key)
 
-    return ChatOpenAI(
-        model=model,
-        base_url=base_url,
-        api_key=api_key,
-        temperature=0.1,
-        max_tokens=4096,
-    )
+    params = _get_llm_params(model, base_url, api_key)
+    return ChatOpenAI(**params)
+
+
+def get_fast_llm():
+    """Initialize a fast/low-latency LLM for guardrails, classification, simple tasks."""
+    fast_model = os.getenv("FAST_MODEL")
+    if fast_model:
+        # Use provider config if LLM_PROVIDER is set, otherwise fall back to explicit/custom
+        provider = os.getenv("LLM_PROVIDER")
+        if provider and provider.lower() in PROVIDER_DEFAULTS:
+            base_url, api_key, _ = _resolve_provider_config()
+            params = _get_llm_params(fast_model, base_url, api_key, temperature=0.0, max_tokens=512)
+            return ChatOpenAI(**params)
+        # Explicit/custom endpoint
+        base_url = os.getenv("LLM_BASE_URL") or "https://api.groq.com/openai/v1"
+        api_key = os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY") or "ollama-local"
+        params = _get_llm_params(fast_model, base_url, api_key, temperature=0.0, max_tokens=512)
+        return ChatOpenAI(**params)
+    # Fall back to main LLM with low temperature
+    return get_main_llm()
+
+
+def get_reason_llm():
+    """Initialize a higher-capability LLM for planning, synthesis, complex reasoning."""
+    reason_model = os.getenv("REASON_MODEL")
+    if reason_model:
+        # Use provider config if LLM_PROVIDER is set, otherwise fall back to explicit/custom
+        provider = os.getenv("LLM_PROVIDER")
+        if provider and provider.lower() in PROVIDER_DEFAULTS:
+            base_url, api_key, _ = _resolve_provider_config()
+            params = _get_llm_params(reason_model, base_url, api_key, temperature=0.1, max_tokens=8192)
+            return ChatOpenAI(**params)
+        # Explicit/custom endpoint
+        base_url = os.getenv("LLM_BASE_URL") or "https://api.groq.com/openai/v1"
+        api_key = os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY") or "ollama-local"
+        params = _get_llm_params(reason_model, base_url, api_key, temperature=0.1, max_tokens=8192)
+        return ChatOpenAI(**params)
+    # Fall back to main LLM
+    return get_main_llm()
 
 
 def get_main_tools():
