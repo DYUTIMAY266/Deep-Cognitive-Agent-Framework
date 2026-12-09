@@ -1,10 +1,10 @@
-"""Streamlit console for the Deep Cognitive Agent Framework."""
+﻿"""Streamlit console for the Deep Cognitive Agent Framework."""
 import os
 import sys
 
 from dotenv import load_dotenv
 
-project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 sys.path.insert(0, project_root)
 
 load_dotenv()
@@ -13,7 +13,9 @@ import streamlit as st
 from langchain_core.messages import HumanMessage
 
 from src.agents.main_agent import PROVIDER_DEFAULTS, _resolve_provider_config
+from src.graph.nodes import extract_message_text
 from src.graph.workflow import create_workflow
+from src.ui.utils.helpers import render_execution_trace, render_files, render_todos
 
 
 def _get_active_provider_info() -> tuple[str, str, str]:
@@ -42,8 +44,8 @@ provider_name, model_name, base_url = _get_active_provider_info()
 st.title("Deep Cognitive Agent Framework")
 st.caption(f"Active LLM: **{provider_name.upper()}** — {model_name} ({base_url})")
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
+if "last_result" not in st.session_state:
+    st.session_state.last_result = None
 
 with st.sidebar:
     st.header("Configuration")
@@ -51,7 +53,7 @@ with st.sidebar:
     st.write(f"**Model:** {model_name}")
     st.write(f"**Endpoint:** {base_url}")
     st.divider()
-    st.write("Set in `.env`:")
+    st.write("Set in `.env` or environment variables:")
     st.code("LLM_PROVIDER=groq|gemini|ollama\nLLM_API_KEY=...\nLLM_MODEL=...\nTAVILY_API_KEY=...")
 
 user_task = st.text_area("Enter your multi-agent coordination task:", height=150)
@@ -65,17 +67,36 @@ if st.button("Execute Task"):
         except ValueError as e:
             st.error(str(e))
         else:
-            with st.spinner("Compiling workflow..."):
+            with st.spinner("Running cognitive workflow..."):
                 try:
                     workflow = create_workflow()
                     initial_state = {
                         "messages": [HumanMessage(content=user_task)],
+                        "todos": [],
+                        "current_todo_id": None,
+                        "files": {},
                         "iteration_count": 0,
+                        "max_iterations": 10,
+                        "final_output": None,
+                        "user_request": user_task,
                     }
-
-                    result = workflow.invoke(initial_state)
-                    final_msg = result["messages"][-1].content
+                    st.session_state.last_result = workflow.invoke(initial_state)
                     st.success("Execution Complete!")
-                    st.markdown(final_msg)
                 except BaseException as e:  # noqa: BLE001
                     st.error(f"Execution Error: {e!s}")
+
+if st.session_state.last_result:
+    result = st.session_state.last_result
+    final_msg = result.get("final_output") or extract_message_text(result["messages"][-1])
+
+    tab_report, tab_files, tab_todos, tab_trace = st.tabs(
+        ["Final Report", "Virtual Files", "Plan / Todos", "Execution Trace"]
+    )
+    with tab_report:
+        st.markdown(final_msg or "_No text response returned._")
+    with tab_files:
+        render_files(result.get("files", {}))
+    with tab_todos:
+        render_todos(result.get("todos", []))
+    with tab_trace:
+        render_execution_trace(result.get("messages", []))
