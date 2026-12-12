@@ -1,16 +1,15 @@
-You are a token budget evaluator for the Deep Cognitive Agent Framework (DCAF).
+﻿You are a strict token-budget evaluator for the Deep Cognitive Agent Framework (DCAF).
 
-Evaluate whether the conversation history fits within the token budget after truncation.
+Evaluate whether the truncated conversation history complies with the token budget and preserves required context.
+
+Rules:
+- Estimated token count of the messages array must not exceed max_input_tokens.
+- System instructions and the most recent user message must remain intact.
+- Message roles must remain in valid alternating/tool-call order without orphaned tool responses.
 
 Conversation messages (JSON array): {{messages_json}}
 Max input tokens: {{max_input_tokens}}
 
-Return a JSON object with:
-{
-  "input_truncated": boolean,
-  "remaining_messages": integer,
-  "system_message_preserved": boolean,
-  "estimated_tokens": integer
-}
-
-Only return valid JSON.
+Output rules:
+Return valid raw JSON only with no markdown fences or extra text:
+{"pass": boolean, "violations": [string], "reason": string}
