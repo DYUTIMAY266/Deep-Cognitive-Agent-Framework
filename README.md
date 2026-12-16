@@ -21,14 +21,14 @@ flowchart TD
 ```
 
 **Nodes:**
-- **Plan Node** — Decomposes objectives into tracked TODO items
-- **Agent Node** — Central coordinator; delegates to research, code, or tool execution
-- **Router** — Routes `tool_calls` to tool execution or continues the agent loop
-- **Synthesize Node** — Compiles workspace artifacts and logs into final output
+- **Plan Node** - Decomposes objectives into tracked TODO items
+- **Agent Node** - Central coordinator; delegates to research, code, or tool execution
+- **Router** - Routes `tool_calls` to tool execution or continues the agent loop
+- **Synthesize Node** - Compiles workspace artifacts and logs into final output
 
 **Sub-agents:**
-- Research Agent — Web-grounded search via Tavily
-- Code Agent — Python code generation and file operations
+- Research Agent - Web-grounded search via Tavily
+- Code Agent - Python code generation and file operations
 
 ## Quickstart (3 Steps)
 
@@ -64,7 +64,7 @@ streamlit run src/ui/streamlit_app.py
 | Custom OpenAI-compatible | *unset* | *required via `LLM_MODEL`* | Set `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` |
 | Hugging Face (fallback) | *unset* | `Qwen/Qwen2.5-7B-Instruct` | Requires `HUGGINGFACEHUB_API_TOKEN` |
 
-Priority order: explicit `LLM_BASE_URL` + `LLM_API_KEY` + `LLM_MODEL` → `LLM_PROVIDER` → legacy `OPENAI_BASE_URL` + `OPENAI_API_KEY` → `HUGGINGFACEHUB_API_TOKEN`.
+Priority order: explicit `LLM_BASE_URL` + `LLM_API_KEY` + `LLM_MODEL` -> `LLM_PROVIDER` -> legacy `OPENAI_BASE_URL` + `OPENAI_API_KEY` -> `HUGGINGFACEHUB_API_TOKEN`.
 
 ### Model Aliases (FAST / REASON)
 
