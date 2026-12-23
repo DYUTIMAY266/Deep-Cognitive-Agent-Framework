@@ -3,7 +3,9 @@
 Provides input/output validation, PII detection, token budgeting, and structured
 output enforcement for all LLM calls in the framework.
 """
+
 import json
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -11,6 +13,8 @@ from typing import Any
 
 from langchain_core.messages import BaseMessage
 from pydantic import BaseModel, Field, ValidationError
+
+logger = logging.getLogger(__name__)
 
 # =============================================================================
 # Configuration (env-driven)
@@ -32,16 +36,20 @@ if _custom_pii:
     try:
         PII_PATTERNS.update(json.loads(_custom_pii))
     except json.JSONDecodeError:
-        pass
+        logger.warning(
+            "GUARDRAILS_CUSTOM_PII_PATTERNS is not valid JSON; using defaults."
+        )
 
 
 # =============================================================================
 # Data Classes
 # =============================================================================
 
+
 @dataclass
 class GuardrailResult:
     """Result of a guardrail check."""
+
     passed: bool
     violations: list[str]
     sanitized_content: str | None = None
@@ -51,6 +59,7 @@ class GuardrailResult:
 @dataclass
 class TokenBudget:
     """Token budget tracking."""
+
     input_tokens: int
     output_tokens: int
     max_input: int
@@ -63,6 +72,7 @@ class TokenBudget:
 # PII Detection
 # =============================================================================
 
+
 def detect_pii(text: str, patterns: dict[str, str] | None = None) -> list[str]:
     """Detect PII patterns in text. Returns list of violation descriptions."""
     patterns = patterns or PII_PATTERNS
@@ -74,7 +84,9 @@ def detect_pii(text: str, patterns: dict[str, str] | None = None) -> list[str]:
     return violations
 
 
-def sanitize_pii(text: str, patterns: dict[str, str] | None = None, replacement: str = "[REDACTED]") -> str:
+def sanitize_pii(
+    text: str, patterns: dict[str, str] | None = None, replacement: str = "[REDACTED]"
+) -> str:
     """Redact PII patterns from text."""
     patterns = patterns or PII_PATTERNS
     sanitized = text
@@ -86,6 +98,7 @@ def sanitize_pii(text: str, patterns: dict[str, str] | None = None, replacement:
 # =============================================================================
 # Token Budgeting
 # =============================================================================
+
 
 def estimate_tokens(text: str) -> int:
     """Rough token estimation (4 chars ~= 1 token for English)."""
@@ -158,9 +171,6 @@ def extract_message_text(message: BaseMessage) -> str:
 # Structured Output Validation
 # =============================================================================
 
-class GuardrailSchema(BaseModel):
-    """Base schema for validated structured outputs."""
-
 
 def validate_structured_output(
     output: Any,
@@ -170,6 +180,7 @@ def validate_structured_output(
     """Validate LLM output against a Pydantic schema."""
     violations = []
     sanitized = None
+    repair_failed = False
 
     try:
         if isinstance(output, str):
@@ -193,27 +204,48 @@ def validate_structured_output(
                     repaired = json.loads(json_match.group(1))
                     validated = schema.model_validate(repaired)
                     sanitized = validated.model_dump_json()
-                    return GuardrailResult(passed=True, violations=[], sanitized_content=sanitized, metadata={"repaired": True})
+                    return GuardrailResult(
+                        passed=True,
+                        violations=[],
+                        sanitized_content=sanitized,
+                        metadata={"repaired": True},
+                    )
                 except (json.JSONDecodeError, ValidationError):
-                    # Repair attempt failed, fall through to validation error
-                    pass
-        return GuardrailResult(passed=False, violations=violations, sanitized_content=None)
+                    # Repair attempt failed; record it and fall through to validation error.
+                    repair_failed = True
+        return GuardrailResult(
+            passed=False,
+            violations=violations,
+            sanitized_content=None,
+            metadata=(
+                {"repaired": False, "repair_failed": True} if repair_failed else None
+            ),
+        )
 
 
 # =============================================================================
 # Input/Output Guardrails
 # =============================================================================
 
-def check_input(messages: list[BaseMessage], config: dict | None = None) -> GuardrailResult:
+
+def check_input(
+    messages: list[BaseMessage], config: dict | None = None
+) -> GuardrailResult:
     """Comprehensive input validation before LLM call."""
     config = config or {}
     violations = []
     all_text = "\n".join(extract_message_text(m) for m in messages)
 
     # Token budget
-    budget = check_token_budget(all_text, config.get("max_input", DEFAULT_MAX_INPUT_TOKENS), config.get("max_output", DEFAULT_MAX_OUTPUT_TOKENS))
+    budget = check_token_budget(
+        all_text,
+        config.get("max_input", DEFAULT_MAX_INPUT_TOKENS),
+        config.get("max_output", DEFAULT_MAX_OUTPUT_TOKENS),
+    )
     if budget.remaining_input < 0:
-        violations.append(f"Input exceeds token budget: {budget.input_tokens} > {budget.max_input}")
+        violations.append(
+            f"Input exceeds token budget: {budget.input_tokens} > {budget.max_input}"
+        )
 
     # PII detection
     pii_violations = detect_pii(all_text)
@@ -221,7 +253,9 @@ def check_input(messages: list[BaseMessage], config: dict | None = None) -> Guar
 
     # Content length
     if len(all_text) > config.get("max_chars", 50000):
-        violations.append(f"Input exceeds character limit: {len(all_text)} > {config['max_chars']}")
+        violations.append(
+            f"Input exceeds character limit: {len(all_text)} > {config['max_chars']}"
+        )
 
     sanitized = sanitize_pii(all_text) if pii_violations else None
     return GuardrailResult(
@@ -242,7 +276,9 @@ def check_output(response: BaseMessage, config: dict | None = None) -> Guardrail
     output_tokens = estimate_tokens(text)
     max_output = config.get("max_output", DEFAULT_MAX_OUTPUT_TOKENS)
     if output_tokens > max_output:
-        violations.append(f"Output exceeds token budget: {output_tokens} > {max_output}")
+        violations.append(
+            f"Output exceeds token budget: {output_tokens} > {max_output}"
+        )
 
     # PII detection
     pii_violations = detect_pii(text)
@@ -264,6 +300,7 @@ def check_output(response: BaseMessage, config: dict | None = None) -> Guardrail
 # =============================================================================
 # Convenience: Full Guardrail Pipeline
 # =============================================================================
+
 
 def run_guardrails(
     messages: list[BaseMessage],
@@ -297,14 +334,17 @@ def run_guardrails(
 # DCAF-Specific Guardrails
 # =============================================================================
 
-class DCAFPlanSchema(GuardrailSchema):
+
+class DCAFPlanSchema(BaseModel):
     """Schema for validated TODO plans."""
+
     todos: list[dict[str, Any]] = Field(min_length=1, max_length=20)
     reasoning: str = Field(min_length=5)
 
 
-class DCAFSynthesisSchema(GuardrailSchema):
+class DCAFSynthesisSchema(BaseModel):
     """Schema for final synthesis output."""
+
     summary: str = Field(min_length=20)
     findings: list[str] = Field(min_length=1)
     artifacts: list[str] = Field(default_factory=list)

@@ -1,11 +1,13 @@
 """Tests for LLM Guardrails module."""
+
 import json
 import os
 from unittest.mock import MagicMock, patch
 
+from pydantic import BaseModel
+
 from src.core.llm_guardrails import (
     DCAFPlanSchema,
-    GuardrailSchema,
     check_input,
     check_output,
     check_token_budget,
@@ -117,7 +119,10 @@ class TestMessageExtraction:
 
     def test_extract_list_content(self):
         msg = MagicMock()
-        msg.content = [{"type": "text", "text": "Hello"}, {"type": "text", "text": "World"}]
+        msg.content = [
+            {"type": "text", "text": "Hello"},
+            {"type": "text", "text": "World"},
+        ]
         assert extract_message_text(msg) == "Hello\nWorld"
 
     def test_extract_mixed_list_content(self):
@@ -143,8 +148,16 @@ class TestStructuredOutputValidation:
 
     def test_validate_valid_dict(self):
         output = {
-            "todos": [{"id": 1, "task": "test", "status": "pending", "result": None, "assigned_to": None}],
-            "reasoning": "Test reasoning"
+            "todos": [
+                {
+                    "id": 1,
+                    "task": "test",
+                    "status": "pending",
+                    "result": None,
+                    "assigned_to": None,
+                }
+            ],
+            "reasoning": "Test reasoning",
         }
         result = validate_structured_output(output, DCAFPlanSchema)
         assert result.passed is True
@@ -171,7 +184,7 @@ class TestStructuredOutputValidation:
             "summary": "This is a comprehensive summary of the findings.",
             "findings": ["Finding 1", "Finding 2"],
             "artifacts": ["file1.py", "file2.md"],
-            "confidence": 0.95
+            "confidence": 0.95,
         }
         result = validate_dcaf_synthesis(output)
         assert result.passed is True
@@ -180,7 +193,7 @@ class TestStructuredOutputValidation:
         output = {
             "summary": "Summary here.",
             "findings": ["Finding 1"],
-            "confidence": 1.5  # > 1.0
+            "confidence": 1.5,  # > 1.0
         }
         result = validate_dcaf_synthesis(output)
         assert result.passed is False
@@ -264,10 +277,20 @@ class TestFullPipeline:
         msgs = [MagicMock()]
         msgs[0].content = "Input"
         resp = MagicMock()
-        resp.content = json.dumps({
-            "todos": [{"id": 1, "task": "test", "status": "pending", "result": None, "assigned_to": None}],
-            "reasoning": "Test plan"
-        })
+        resp.content = json.dumps(
+            {
+                "todos": [
+                    {
+                        "id": 1,
+                        "task": "test",
+                        "status": "pending",
+                        "result": None,
+                        "assigned_to": None,
+                    }
+                ],
+                "reasoning": "Test plan",
+            }
+        )
         results = run_guardrails(msgs, response=resp, output_schema=DCAFPlanSchema)
         assert "schema" in results
         assert results["schema"].passed is True
@@ -281,6 +304,7 @@ class TestEnvConfiguration:
         # Reload module to pick up env var (in practice, would need importlib.reload)
         # For now, test the constant directly
         from src.core.llm_guardrails import DEFAULT_MAX_INPUT_TOKENS
+
         # Note: this tests the module-level constant which is set at import time
         # In real usage, the env var would be read at module load
         assert DEFAULT_MAX_INPUT_TOKENS == 8000  # default, env not reloaded in test
@@ -308,14 +332,14 @@ class TestEdgeCases:
         assert budget.remaining_input < 0
 
     def test_nested_dict_in_schema(self):
-        class NestedSchema(GuardrailSchema):
+        class NestedSchema(BaseModel):
             inner: dict[str, int]
 
         result = validate_structured_output({"inner": {"a": 1}}, NestedSchema)
         assert result.passed is True
 
     def test_schema_with_optional_fields(self):
-        class OptionalSchema(GuardrailSchema):
+        class OptionalSchema(BaseModel):
             required: str
             optional: str = "default"
 
@@ -323,3 +347,15 @@ class TestEdgeCases:
         assert result.passed is True
         parsed = json.loads(result.sanitized_content)
         assert parsed["optional"] == "default"
+
+    def test_validate_structured_output_repair_failure_records_metadata(self):
+        """When JSON repair fails, the result records repair_failed metadata instead of silently passing."""
+        # Malformed JSON inside a code block that cannot be repaired.
+        output = "```json\n{not valid json}\n```"
+        result = validate_structured_output(output, DCAFPlanSchema, repair=True)
+
+        assert result.passed is False
+        assert result.sanitized_content is None
+        assert result.metadata is not None
+        assert result.metadata.get("repair_failed") is True
+        assert result.metadata.get("repaired") is False
