@@ -1,8 +1,10 @@
-﻿"""Graph nodes handling agent and sub-agent execution steps."""
+"""Graph nodes handling agent and sub-agent execution steps."""
+
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.prebuilt import ToolNode
 
 from src.agents.main_agent import get_main_llm, get_main_tools
+from src.tools.delegation import handle_delegation
 
 
 def extract_message_text(message) -> str:
@@ -56,16 +58,16 @@ def invoke_with_tool_retry(llm_with_tools, messages: list, max_retries: int = 3)
                     "For update_todo_status, you MUST include todo_id (1-indexed integer) "
                     "and status (one of: pending, in_progress, completed)."
                 )
-                current_messages = current_messages + [HumanMessage(content=corrective_msg)]
+                current_messages = current_messages + [
+                    HumanMessage(content=corrective_msg)
+                ]
                 continue
             raise
 
 
 def plan_node(state: dict) -> dict:
     """Initializes the planning phase of the workflow."""
-    return {
-        "iteration_count": state.get("iteration_count", 0) + 1
-    }
+    return {"iteration_count": state.get("iteration_count", 0) + 1}
 
 
 def agent_node(state: dict) -> dict:
@@ -80,7 +82,11 @@ def agent_node(state: dict) -> dict:
     llm_with_tools = llm.bind_tools(tools)
 
     messages = list(state["messages"])
-    if messages and isinstance(messages[-1], AIMessage) and not getattr(messages[-1], "tool_calls", None):
+    if (
+        messages
+        and isinstance(messages[-1], AIMessage)
+        and not getattr(messages[-1], "tool_calls", None)
+    ):
         messages.append(
             HumanMessage(
                 content=(
@@ -94,12 +100,12 @@ def agent_node(state: dict) -> dict:
 
     return {
         "messages": [response],
-        "iteration_count": state.get("iteration_count", 0) + 1
+        "iteration_count": state.get("iteration_count", 0) + 1,
     }
 
 
 def process_tools_node(state: dict) -> dict:
-    """Execute tool calls, persisting virtual filesystem state and emitting ToolMessages."""
+    """Execute tool calls, persisting virtual filesystem and TODO state."""
     messages = state.get("messages", [])
     if not messages:
         return {}
@@ -110,7 +116,9 @@ def process_tools_node(state: dict) -> dict:
         return {}
 
     files = dict(state.get("files", {}))
+    todos = [dict(todo) for todo in state.get("todos", [])]
     fs_tools = {"write_file", "read_file", "ls"}
+    state_tools = {"write_todos", "update_todo_status", "task"}
     out_messages: list[ToolMessage] = []
     other_calls = []
 
@@ -148,9 +156,89 @@ def process_tools_node(state: dict) -> dict:
         elif name == "ls":
             file_list = "\n".join(sorted(files.keys())) if files else "No files saved."
             out_messages.append(
-                ToolMessage(content=f"Saved files:\n{file_list}", tool_call_id=call_id, name=name)
+                ToolMessage(
+                    content=f"Saved files:\n{file_list}",
+                    tool_call_id=call_id,
+                    name=name,
+                )
             )
-        elif name not in fs_tools:
+        elif name == "write_todos":
+            new_todos = args.get("todos", [])
+            if not new_todos:
+                out_messages.append(
+                    ToolMessage(
+                        content="Error: TODO list cannot be empty.",
+                        tool_call_id=call_id,
+                        name=name,
+                    )
+                )
+            else:
+                todos = [
+                    {
+                        "id": i + 1,
+                        "task": task,
+                        "status": "pending",
+                        "result": None,
+                        "assigned_to": None,
+                    }
+                    for i, task in enumerate(new_todos)
+                ]
+                out_messages.append(
+                    ToolMessage(
+                        content=f"Created TODO list with {len(todos)} tasks.",
+                        tool_call_id=call_id,
+                        name=name,
+                    )
+                )
+        elif name == "update_todo_status":
+            todo_id = args.get("todo_id")
+            status = args.get("status", "completed")
+            result = args.get("result", "")
+            valid_statuses = ["pending", "in_progress", "completed"]
+            if status not in valid_statuses:
+                out_messages.append(
+                    ToolMessage(
+                        content=f"Error: Invalid status '{status}'. Must be one of {valid_statuses}.",
+                        tool_call_id=call_id,
+                        name=name,
+                    )
+                )
+            else:
+                updated = False
+                for todo in todos:
+                    if todo.get("id") == todo_id:
+                        todo["status"] = status
+                        if result:
+                            todo["result"] = result
+                        updated = True
+                        break
+                if updated:
+                    out_messages.append(
+                        ToolMessage(
+                            content=f"Updated TODO #{todo_id} to status: {status}",
+                            tool_call_id=call_id,
+                            name=name,
+                        )
+                    )
+                else:
+                    out_messages.append(
+                        ToolMessage(
+                            content=f"Error: TODO #{todo_id} not found.",
+                            tool_call_id=call_id,
+                            name=name,
+                        )
+                    )
+        elif name == "task":
+            delegation_result = handle_delegation(state, tc)
+            for m in delegation_result.get("messages", []):
+                out_messages.append(
+                    ToolMessage(
+                        content=m.get("content", ""),
+                        tool_call_id=call_id,
+                        name=name,
+                    )
+                )
+        elif name not in fs_tools and name not in state_tools:
             other_calls.append(tc)
 
     if other_calls:
@@ -161,6 +249,7 @@ def process_tools_node(state: dict) -> dict:
     return {
         "messages": out_messages,
         "files": files,
+        "todos": todos,
     }
 
 
