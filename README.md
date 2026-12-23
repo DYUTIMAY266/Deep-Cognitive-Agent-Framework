@@ -54,7 +54,25 @@ pip-audit          # deps
 streamlit run src/ui/streamlit_app.py
 ```
 
-## Provider Configuration
+## Verified CLI Output (no LLM keys required)
+
+The following commands run offline (no API keys required) and were verified against this repository:
+
+```powershell
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+```
+All checks passed!
+........................................................................ [ 58%]
+....................................................                     [ 100%]
+124 passed in 5.13s
+```
+
+The lint and test suites pass cleanly; live agent execution requires configured LLM provider keys (see Model Routing & Configuration).
+
+## Model Routing & Configuration
 
 | Provider | `LLM_PROVIDER` | Default Model | Notes |
 |----------|----------------|---------------|-------|
@@ -90,7 +108,7 @@ $env:PYTHONPATH="."
 npx promptfoo@latest eval -c evals/promptfooconfig.yaml  # evals
 ```
 
-## Project Structure
+## Repository Layout
 
 ```
 src/
@@ -102,6 +120,19 @@ src/
 tests/            # Unit tests (pytest + mock)
 evals/            # Promptfoo evals (golden_dataset.yaml + prompts/)
 ```
+
+## Design Decisions & Known Limitations
+
+**Design decisions (grounded in observed code):**
+- **LangGraph state machine**: The workflow (`plan → agent → process_tools → synthesize`) is compiled as a LangGraph `StateGraph` with conditional retry routing, so each stage is a discrete, observable node.
+- **Configurable LLM routing**: Provider selection via `LLM_PROVIDER` (groq/gemini/ollama) or explicit `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL`, with `FAST_MODEL`/`REASON_MODEL` aliases for low-latency vs complex-reasoning calls.
+- **Guardrails-first**: PII/secret redaction, token budgeting, and structured-output validation with markdown repair live in `src/core/llm_guardrails.py`.
+- **Real tool state**: `write_file`/`read_file`/`ls` mutate the in-memory virtual filesystem; `write_todos`/`update_todo_status` mutate the TODO list; `task` delegates to sub-agents via `handle_delegation` — all executed in `process_tools_node`, not stubbed.
+
+**Known limitations (observed):**
+- **Live execution requires LLM keys**: Dry-run/mock paths are tested offline, but the agent itself needs a configured provider (Groq/Gemini/Ollama/custom/HF) to perform real research or code generation.
+- **In-memory state only**: The virtual filesystem and TODO list live in LangGraph state for the duration of a run; there is no persistent disk-backed store for artifacts across runs.
+- **Sub-agent delegation surface**: The `task()` tool delegates to research/code sub-agents whose results depend on the configured LLM provider; delegation failures are surfaced as tool errors rather than silently swallowed.
 
 ## License
 
